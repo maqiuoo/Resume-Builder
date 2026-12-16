@@ -39,19 +39,20 @@ const shape = JSON.stringify({
   ],
 })
 
-const answerSchema = z.object({
-  identity: identitySchema.partial().optional(),
-  sections: z
-    .array(
-      sectionSchema.extend({
-        hidden: z.boolean().optional(),
-        title: z.string().max(250).optional(),
-        items: z.array(itemSchema.partial()).min(1).max(60),
-      }),
-    )
-    .min(1)
-    .max(30),
-})
+const answerSchema = (minimum: number) =>
+  z.object({
+    identity: identitySchema.partial().optional(),
+    sections: z
+      .array(
+        sectionSchema.extend({
+          hidden: z.boolean().optional(),
+          title: z.string().max(250).optional(),
+          items: z.array(itemSchema.partial()).min(minimum).max(60),
+        }),
+      )
+      .min(minimum)
+      .max(30),
+  })
 
 export async function generate(input: Request, token: string) {
   const apiKey = input.apiKey.trim() || process.env.AI_API_KEY
@@ -99,7 +100,7 @@ export async function generate(input: Request, token: string) {
   const result = await response.json()
   let parsed
   try {
-    parsed = answerSchema.parse(JSON.parse(result.choices[0].message.content))
+    parsed = answerSchema(translating ? 0 : 1).parse(JSON.parse(result.choices[0].message.content))
   } catch {
     throw new Problem('模型返回格式不完整，请重试或切换模型。')
   }

@@ -207,3 +207,11 @@ test('a pre-existing homepage cannot be overwritten', async (t) => {
   })
   await assert.rejects(publish('', 'cv', [example()], ''), /已有其他首页/)
 })
+
+test('translation accepts an empty module after the last item has been deleted', async (t) => {
+  const original = example()
+  original.sections[0].items = []
+  t.mock.method(globalThis, 'fetch', async () => completion(original))
+  const output = await generate({ ...input, sources: [], mode: 'translate', original }, '')
+  assert.deepEqual(output.sections[0].items, [])
+})
