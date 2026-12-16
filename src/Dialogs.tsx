@@ -315,7 +315,8 @@ type GenerateProps = AIProps & {
 }
 export function Generate({ draft, current, target, apply, ...ai }: GenerateProps) {
   const [notes, edit] = useState('')
-  const [sources, set] = useState<Source[]>([{ repo: '' }])
+  const nextId = useRef(1)
+  const [sources, set] = useState<(Source & { id: number })[]>([{ id: 0, repo: '' }])
   const [mode, switchMode] = useState<Generation['mode']>(target ? 'translate' : 'generate')
   const [lang, select] = useState(target || current.lang)
   const [result, preview] = useState<Resume>()
@@ -325,7 +326,11 @@ export function Generate({ draft, current, target, apply, ...ai }: GenerateProps
   const [expanded, expand] = useState(needsKey)
   const selected = sources.filter((s) => s.repo.trim())
   const existing = draft.resumes.some((r) => r.lang === lang)
-  const normalized = selected.map((s) => ({ ...s, repo: normalizeRepo(s.repo) }))
+  const normalized = selected.map(({ repo, paths, analyze }) => ({
+    paths,
+    analyze,
+    repo: normalizeRepo(repo),
+  }))
   const replacesSample =
     mode === 'generate' &&
     draft.resumes.length === 1 &&
@@ -448,18 +453,18 @@ export function Generate({ draft, current, target, apply, ...ai }: GenerateProps
             <button
               className="text-button"
               disabled={sources.length >= 4}
-              onClick={() => set([...sources, { repo: '' }])}
+              onClick={() => set([...sources, { id: nextId.current++, repo: '' }])}
             >
               <Plus />
               添加项目
             </button>
           </div>
-          {sources.map((source, i) => (
+          {sources.map((source) => (
             <Repository
-              key={i}
+              key={source.id}
               source={source}
-              update={(s) => set((list) => list.map((v, n) => (n === i ? s : v)))}
-              remove={() => set(sources.filter((_, n) => n !== i))}
+              update={(s) => set((list) => list.map((v) => (v.id === source.id ? { ...s, id: v.id } : v)))}
+              remove={() => set((list) => list.filter((v) => v.id !== source.id))}
             />
           ))}
           <p>默认读取仓库简介、语言、主题和 README。选择文件后，仅读取所选文件正文和仓库元数据。</p>
