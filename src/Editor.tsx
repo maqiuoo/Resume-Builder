@@ -1,4 +1,12 @@
-import { useState, useRef, useEffect, type ReactNode, type DragEvent, type ComponentProps } from 'react'
+import {
+  useLayoutEffect,
+  useState,
+  useRef,
+  useEffect,
+  type ReactNode,
+  type DragEvent,
+  type ComponentProps,
+} from 'react'
 import {
   ArrowDown,
   ArrowRight,
@@ -77,6 +85,17 @@ export function Editor({ resume: r, change, generate, notify }: Props) {
   const [add, showAdd] = useState(false)
   const [phone, showPhone] = useState(false)
   const [hover, setHover] = useState(-1)
+  const latest = useRef({ resume: r, change })
+  const upload = useRef(0)
+  useLayoutEffect(() => {
+    latest.current = { resume: r, change }
+  })
+  useLayoutEffect(
+    () => () => {
+      upload.current++
+    },
+    [r.photo],
+  )
   const id = r.identity
   function field(key: keyof Identity, title: string, placeholder?: string) {
     return (
@@ -170,8 +189,12 @@ export function Editor({ resume: r, change, generate, notify }: Props) {
                         const file = e.target.files?.[0]
                         if (!file) return
                         e.target.value = ''
+                        const request = ++upload.current
                         try {
-                          change({ ...r, photo: await resize(file) })
+                          const photo = await resize(file)
+                          if (request === upload.current) {
+                            latest.current.change({ ...latest.current.resume, photo })
+                          }
                         } catch {
                           notify('图片读取失败')
                         }
