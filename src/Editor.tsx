@@ -183,7 +183,8 @@ export function Editor({ resume: r, change, generate, notify }: Props) {
                     </span>
                     <input
                       type="file"
-                      hidden
+                      className="file-control"
+                      aria-label="上传头像"
                       accept="image/jpeg,image/png,image/webp"
                       onChange={async (e) => {
                         const file = e.target.files?.[0]

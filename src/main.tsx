@@ -369,7 +369,8 @@ function App() {
                     <Upload />
                     导入备份
                     <input
-                      hidden
+                      className="file-control"
+                      aria-label="导入备份"
                       type="file"
                       accept=".json"
                       onChange={async (e) => {
