@@ -52,6 +52,7 @@ async function connect(req: Request, res: Response, token: string) {
 
 const allowedHosts = new Set([new URL(origin).hostname, 'localhost', '127.0.0.1', '[::1]'])
 app.disable('x-powered-by')
+if (process.env.TRUSTED_PROXIES) app.set('trust proxy', process.env.TRUSTED_PROXIES)
 app.use('/api', (req, res, next) => {
   if (!allowedHosts.has(req.hostname?.toLowerCase())) {
     return res.status(403).json({ error: '请使用 APP_URL 配置的地址访问。' })

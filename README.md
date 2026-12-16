@@ -75,6 +75,8 @@ cp .env.example .env
 | `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` | 在 [GitHub OAuth Apps](https://github.com/settings/developers) 注册应用后填写。回调地址为 `<APP_URL>/api/github/callback` |
 | `HOST`、`PORT` | 默认 127.0.0.1 和 3000 |
 
+反向代理需要保留原始 Host，设置 APP_URL 为外部地址。将 TRUSTED_PROXIES 设为可信代理地址或网段，多个值以逗号分隔。代理与服务同机时可以填写 loopback，由代理覆盖 X-Forwarded-For，方便按客户端 IP 限流。默认直接使用连接来源地址。
+
 生产使用时通过 HTTPS 反向代理访问同一个 Node 服务。GitHub 授权使用 HttpOnly Cookie，令牌保存在单进程内存中，8 小时后或服务重启后需重新登录。API Key 和令牌均不写入简历或导出文件。应用服务负责授权和模型调用，GitHub Pages 只需托管发布生成的静态页面。
 
 ## 代码入口
