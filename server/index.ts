@@ -50,7 +50,14 @@ async function connect(req: Request, res: Response, token: string) {
   return login
 }
 
+const allowedHosts = new Set([new URL(origin).hostname, 'localhost', '127.0.0.1', '[::1]'])
 app.disable('x-powered-by')
+app.use('/api', (req, res, next) => {
+  if (!allowedHosts.has(req.hostname?.toLowerCase())) {
+    return res.status(403).json({ error: '请使用 APP_URL 配置的地址访问。' })
+  }
+  next()
+})
 app.use('/api', rateLimit({ windowMs: 60000, limit: 60, message: { error: '请求频繁，请稍后再试。' } }))
 app.use(
   '/api',
