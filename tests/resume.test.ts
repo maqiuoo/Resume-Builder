@@ -135,6 +135,7 @@ test('translation preserves contacts, links, order and hidden flags', async (t) 
   assert.equal(output.identity.email, original.identity.email)
   assert.equal(output.sections[0].items[0].url, 'https://example.com')
   assert.equal(output.sections[1].hidden, true)
+  assert.equal(output.sections[0].items[0].body, original.sections[0].items[0].body)
 })
 
 test('incomplete translation is rejected before replacing a draft', async (t) => {

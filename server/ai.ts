@@ -123,16 +123,24 @@ export async function generate(input: Request, token: string) {
       throw new Problem('译文遗漏了部分内容，请重试。')
     }
     sections.forEach((s, i) => {
-      s.hidden = original.sections[i].hidden
+      const source = original.sections[i]
+      s.hidden = source.hidden
+      if (!parsed.sections[i].title?.trim() && source.kind === 'custom') {
+        s.title = source.title
+      }
       s.items.forEach((item, j) => {
-        item.url = original.sections[i].items[j].url
+        const source = original.sections[i].items[j]
+        item.url = source.url
+        for (const key of ['title', 'subtitle', 'period', 'body'] as const) {
+          if (!item[key].trim()) item[key] = source[key]
+        }
       })
     })
     return {
       identity: {
         ...original.identity,
-        role: identity.role || original.identity.role,
-        location: identity.location || original.identity.location,
+        role: identity.role.trim() || original.identity.role,
+        location: identity.location.trim() || original.identity.location,
       },
       sections,
     }
