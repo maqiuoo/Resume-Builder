@@ -14,7 +14,10 @@ const redirect_uri = new URL('/api/github/callback', origin).href
 const client_id = process.env.GITHUB_CLIENT_ID || ''
 const client_secret = process.env.GITHUB_CLIENT_SECRET || ''
 const oauth = Boolean(client_id && client_secret)
-const paper = readFileSync('src/paper.css', 'utf8')
+const siteAssets = {
+  css: readFileSync('src/paper.css', 'utf8') + readFileSync('src/site.css', 'utf8'),
+  script: readFileSync('src/site-runtime.js', 'utf8'),
+}
 const sessions = new Map<string, { token: string; login: string; expires: number }>()
 const flows = new Map<string, { verifier: string; expires: number }>()
 const random = () => randomBytes(32).toString('base64url')
@@ -157,7 +160,7 @@ app.post('/api/publish', async (req, res) => {
   const { name, resumes } = z
     .object({ name: repoName, resumes: z.array(resumeSchema).min(1).max(7) })
     .parse(req.body)
-  res.json(await publish(account.token, name, resumes, paper))
+  res.json(await publish(account.token, name, resumes, siteAssets))
 })
 app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof Problem) return res.status(err.status).json({ error: err.message })

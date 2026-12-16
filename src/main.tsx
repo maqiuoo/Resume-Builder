@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Check,
   ChevronDown,
@@ -30,6 +30,7 @@ import { Editor, IconButton } from './Editor'
 import { Appearance, Templates, Versions } from './Panels'
 import { AIFields, Connect, Dialog, Exports, Generate, Publish } from './Dialogs'
 import { renderResume } from './render'
+import { homepage } from './homepage'
 import '@fontsource-variable/dm-sans/index.css'
 import '@fontsource-variable/noto-sans-sc/index.css'
 import '@fontsource-variable/noto-sans-jp/index.css'
@@ -50,6 +51,30 @@ function restore() {
 const panels = { 内容: FileText, 模板: LayoutTemplate, 样式: Palette, 语言: Languages }
 type Panel = keyof typeof panels
 type Modal = '连接 GitHub' | '导出简历' | '发布到 GitHub Pages' | 'AI 生成简历' | 'AI 翻译' | '工作台设置'
+function SitePreview({ resume }: { resume: Resume }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const position = useRef({ y: 0, dark: false })
+  const html = useMemo(() => homepage([resume]), [resume])
+  useEffect(() => {
+    function remember(event: MessageEvent) {
+      if (event.source !== frame.current?.contentWindow || event.data?.type !== 'folio-preview') return
+      position.current = { y: event.data.y, dark: event.data.dark }
+    }
+    window.addEventListener('message', remember)
+    return () => window.removeEventListener('message', remember)
+  }, [])
+  return (
+    <iframe
+      ref={frame}
+      className="site-preview"
+      title="个人主页预览"
+      sandbox="allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox"
+      srcDoc={html}
+      onLoad={() => frame.current?.contentWindow?.postMessage(position.current, '*')}
+    />
+  )
+}
+
 function App() {
   const [draft, set] = useState<Workspace>(restore)
   const [undo, setUndo] = useState<Workspace[]>([])
@@ -68,6 +93,7 @@ function App() {
     model: 'gpt-4o-mini',
   })
   const [credentials, key] = useState({ apiKey: '', model: '' })
+  const [web, setWeb] = useState(true)
   const [scale, zoom] = useState<number>()
   const [fit, measure] = useState(0.9)
   const preview = useRef<HTMLDivElement>(null)
@@ -100,6 +126,7 @@ function App() {
   }
   function openPanel(p: Panel) {
     tab(p)
+    if (p === '模板') setWeb(false)
     view(false)
     focus(false)
   }
@@ -233,10 +260,14 @@ function App() {
                   <Redo2 />
                 </IconButton>
                 <span className="separator" />
-                <span className="live">
-                  <i />
-                  实时预览
-                </span>
+                <div className="preview-choice" role="group" aria-label="预览方式">
+                  <button aria-pressed={web} onClick={() => setWeb(true)}>
+                    个人主页
+                  </button>
+                  <button aria-pressed={!web} onClick={() => setWeb(false)}>
+                    A4 简历
+                  </button>
+                </div>
               </div>
               <div className="row">
                 <label className="lang">
@@ -260,24 +291,28 @@ function App() {
                   </select>
                 </label>
                 <span className="separator" />
-                <IconButton
-                  title="缩小"
-                  disabled={factor <= 0.25}
-                  onClick={() => zoom(Math.max(0.25, factor - 0.1))}
-                >
-                  <Minus />
-                </IconButton>
-                <button className="zoom" title="适应宽度" onClick={() => zoom(undefined)}>
-                  {Math.round(factor * 100)}%
-                </button>
-                <IconButton
-                  title="放大"
-                  disabled={factor >= 1.6}
-                  onClick={() => zoom(Math.min(1.6, factor + 0.1))}
-                >
-                  <Plus />
-                </IconButton>
-                <span className="separator" />
+                {!web && (
+                  <>
+                    <IconButton
+                      title="缩小"
+                      disabled={factor <= 0.25}
+                      onClick={() => zoom(Math.max(0.25, factor - 0.1))}
+                    >
+                      <Minus />
+                    </IconButton>
+                    <button className="zoom" title="适应宽度" onClick={() => zoom(undefined)}>
+                      {Math.round(factor * 100)}%
+                    </button>
+                    <IconButton
+                      title="放大"
+                      disabled={factor >= 1.6}
+                      onClick={() => zoom(Math.min(1.6, factor + 0.1))}
+                    >
+                      <Plus />
+                    </IconButton>
+                    <span className="separator" />
+                  </>
+                )}
                 <IconButton
                   title={full ? '退出专注预览' : '专注预览'}
                   onClick={() => {
@@ -289,7 +324,8 @@ function App() {
                 </IconButton>
               </div>
             </div>
-            <div className="canvas" ref={preview}>
+            {web && <SitePreview key={resume.lang} resume={resume} />}
+            <div hidden={web} className="canvas" ref={preview}>
               <div
                 className="sheet"
                 style={{ zoom: factor }}

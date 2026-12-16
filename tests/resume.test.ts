@@ -1,9 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { blank, emptyItem, section, workspaceSchema, type Resume } from '../src/model.ts'
-import { renderResume, renderSite, markdown } from '../src/render.ts'
+import { renderResume, markdown } from '../src/render.ts'
+import { renderSite } from '../src/site.ts'
+import { readFileSync } from 'node:fs'
 import { generate } from '../server/ai.ts'
 import { evidence, publish, sourceSchema } from '../server/github.ts'
+
+const assets = {
+  css: readFileSync('src/paper.css', 'utf8') + readFileSync('src/site.css', 'utf8'),
+  script: readFileSync('src/site-runtime.js', 'utf8'),
+}
 
 function example(): Resume {
   const r = blank('en').resumes[0]
@@ -24,7 +31,7 @@ test('empty and hidden sections never reach public formats', () => {
   const resume = example()
   for (const output of [
     renderResume(resume),
-    renderSite([resume], ''),
+    renderSite([resume], assets),
     markdown(resume),
     markdown(resume, true),
   ]) {
@@ -39,12 +46,37 @@ test('empty and hidden sections never reach public formats', () => {
 test('site switches languages and escapes user content', () => {
   const r = example()
   r.identity.name = '<Ada & Co>'
-  const site = renderSite([r, blank('ja').resumes[0]], '')
+  const site = renderSite([r, blank('ja').resumes[0]], assets)
   assert.match(site, /&lt;Ada &amp; Co&gt;/)
   assert.match(site, /<main id="ja" hidden>/)
   assert.match(site, /日本語/)
   assert.match(site, /lang="en"/)
-  assert.doesNotMatch(renderSite([r], ''), /<select/)
+  assert.doesNotMatch(renderSite([r], assets), /<select/)
+})
+
+test('portfolio promotes projects and preserves the original order in the printable resume', () => {
+  const r = example()
+  r.photo = 'data:image/jpeg;base64,AAAA'
+  r.sections.unshift(section('experience', 'en', [{ ...emptyItem, title: 'Engineer' }]))
+  r.sections.push(section('profile', 'en', [{ ...emptyItem, body: 'I build A & B.' }]))
+  r.sections.push(section('projects', 'en', [{ ...emptyItem, title: 'Second project' }]))
+  const html = renderSite([r], assets)
+  const [portfolio, paper] = html.split('<div class="paper ')
+  assert.match(portfolio, /name="description" content="I build A &amp; B\."/)
+  assert.match(portfolio, /href="#en-projects-0"/)
+  assert.match(portfolio, /id="en-projects-1"/)
+  assert.match(portfolio, /I build A &amp; B\.<\/p>.*Project \| A.*Second project.*Engineer/s)
+  assert.match(paper, /Engineer.*Project \| A.*I build A &amp; B/s)
+  assert.equal(html.match(/data:image\/jpeg/g)?.length, 1)
+})
+
+test('a writing-only homepage omits empty project navigation and private metadata', () => {
+  const r = blank('zh').resumes[0]
+  r.sections.push(section('posts', 'zh', [{ ...emptyItem, title: '编译器笔记' }]))
+  r.sections.push({ ...section('profile', 'zh', [{ ...emptyItem, body: 'PRIVATE' }]), hidden: true })
+  const site = renderSite([r], assets)
+  assert.match(site, /href="#zh-posts-0">文章与推文/)
+  assert.doesNotMatch(site, /PRIVATE|href="#zh-projects|name="description"/)
 })
 
 test('invalid drafts and file selections fail at the boundary', () => {
@@ -189,10 +221,10 @@ test('Pages retry after a failed activation creates no duplicate commit, later s
     return Response.json(site)
   })
   const r = example()
-  await assert.rejects(publish('', 'cv', [r], ''), /已提交/)
-  assert.equal((await publish('', 'cv', [r], '')).changed, false)
+  await assert.rejects(publish('', 'cv', [r], assets), /已提交/)
+  assert.equal((await publish('', 'cv', [r], assets)).changed, false)
   r.identity.name = 'Grace'
-  const updated = await publish('', 'cv', [r], '')
+  const updated = await publish('', 'cv', [r], assets)
   assert.equal(updated.url, site.html_url)
   assert.equal(updated.changed, true)
   assert.equal(writes, 2)
@@ -206,7 +238,7 @@ test('a pre-existing homepage cannot be overwritten', async (t) => {
     if (url.endsWith('/index.html')) return Response.json(file('<html>Portfolio</html>'))
     return Response.json({ owner: { login: 'demo' }, default_branch: 'main' })
   })
-  await assert.rejects(publish('', 'cv', [example()], ''), /已有其他首页/)
+  await assert.rejects(publish('', 'cv', [example()], assets), /已有其他首页/)
 })
 
 test('translation accepts an empty module after the last item has been deleted', async (t) => {

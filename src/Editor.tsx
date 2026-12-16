@@ -344,7 +344,7 @@ export function Editor({ resume: r, change, generate, notify }: Props) {
                             </label>
                             <div className="grid">
                               <label>
-                                副标题 / 机构
+                                {s.kind === 'projects' ? '技术栈 / 副标题' : '副标题 / 机构'}
                                 <input
                                   value={item.subtitle}
                                   maxLength={250}

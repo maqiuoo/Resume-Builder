@@ -613,7 +613,6 @@ nav button:not(:disabled):hover {
   margin: 0 10px;
   height: 17px;
 }
-.live,
 .lang {
   display: flex;
   gap: 8px;
@@ -622,12 +621,29 @@ nav button:not(:disabled):hover {
   white-space: nowrap;
   font-weight: 500;
 }
-.live i {
-  background: #12a477;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px #e4f6ef;
+.site-preview {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  background: #fafaf7;
+}
+.preview-choice {
+  display: flex;
+  padding: 3px;
+  background: var(--subtle);
+  border-radius: 8px;
+}
+.preview-choice button {
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.preview-choice button[aria-pressed='true'] {
+  color: var(--green);
+  background: white;
+  box-shadow: 0 1px 4px #24372d1f;
 }
 .lang {
   position: relative;
@@ -913,8 +929,23 @@ details[open] summary {
   .actions .primary span {
     display: none;
   }
-  .live {
+}
+@media (min-width: 781px) and (max-width: 999px), (max-width: 500px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 4px;
+    height: auto;
+    min-height: 52px;
+  }
+  .preview-choice button {
+    padding: 5px 7px;
     font-size: 12px;
+  }
+  .toolbar .row {
+    gap: 1px;
+  }
+  .toolbar .separator {
+    display: none;
   }
 }
 @media (max-width: 900px) {
@@ -932,7 +963,6 @@ details[open] summary {
   .toolbar .separator {
     margin: 0 3px;
   }
-  .live,
   .toolbar .row:first-child .separator {
     display: none;
   }
@@ -1004,7 +1034,8 @@ details[open] summary {
     padding: 12px;
   }
   .toolbar {
-    height: 48px;
+    height: auto;
+    min-height: 48px;
   }
   .toolbar .row {
     gap: 0;
@@ -1048,7 +1079,7 @@ details[open] summary {
     display: none !important;
   }
 }
-input.file-control[type="file"] {
+input.file-control[type='file'] {
   position: absolute;
   width: 1px;
   height: 1px;

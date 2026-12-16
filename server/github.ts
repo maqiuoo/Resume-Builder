@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { renderSite } from '../src/render.ts'
+import { renderSite, type SiteAssets } from '../src/site.ts'
 import type { Resume } from '../src/model.ts'
 
 export class Problem extends Error {
@@ -104,8 +104,8 @@ export async function evidence(source: Source, token: string) {
   }
 }
 
-export async function publish(token: string, name: string, resumes: Resume[], css: string) {
-  const html = renderSite(resumes, css)
+export async function publish(token: string, name: string, resumes: Resume[], assets: SiteAssets) {
+  const html = renderSite(resumes, assets)
   if (Buffer.byteLength(html) > 950000) throw new Problem('网页超过 950 KB，请精简内容或减少公开语言。')
   const { login } = await github('/user', token)
   const base = `/repos/${login}/${name}`

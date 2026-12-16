@@ -28,8 +28,8 @@ import { blank, languages, workspaceSchema, type Lang, type Resume, type Workspa
 import { IconButton, ScaledPreview } from './Editor'
 import { Visibility } from './Panels'
 import { sample } from './sample'
-import { markdown, renderResume, renderSite } from './render'
-import css from './paper.css?raw'
+import { markdown, renderResume } from './render'
+import { homepage } from './homepage'
 
 export function Dialog({
   title,
@@ -169,9 +169,9 @@ export function Exports({
           <FileText />
           Markdown<small>.md</small>
         </button>
-        <button onClick={() => download('index.html', renderSite(publicResumes(draft), css), 'text/html')}>
+        <button onClick={() => download('index.html', homepage(publicResumes(draft)), 'text/html')}>
           <Globe />
-          独立网页<small>{draft.visible.map((l) => languages[l]).join(' / ')}</small>
+          个人主页 HTML<small>{draft.visible.map((l) => languages[l]).join(' / ')}</small>
         </button>
         <button onClick={backup}>
           <FileCode2 />
