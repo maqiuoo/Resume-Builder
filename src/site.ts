@@ -26,14 +26,19 @@ function portfolio(r: Resume, options: string) {
   const brand = account ? '@' + account : name
   const sections = visible(r)
   const intro = sections.find((s) => s.kind === 'profile')
+  const occurrences = new Map<string, number>()
   const outline = sections
     .filter((s) => s !== intro)
     .sort((a, b) => Number(b.kind === 'projects') - Number(a.kind === 'projects'))
-    .map((s, i) => ({
-      ...s,
-      id: r.lang + '-' + s.kind + '-' + i,
-      heading: escape(s.title.trim() || label(s.kind, r.lang)),
-    }))
+    .map((s) => {
+      const occurrence = occurrences.get(s.kind) ?? 0
+      occurrences.set(s.kind, occurrence + 1)
+      return {
+        ...s,
+        id: r.lang + '-' + s.kind + '-' + occurrence,
+        heading: escape(s.title.trim() || label(s.kind, r.lang)),
+      }
+    })
   const nav = outline
     .slice(0, 3)
     .map((s) => `<a href="#${s.id}">${s.heading}</a>`)

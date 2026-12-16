@@ -45,7 +45,8 @@ for (const page of pages) {
 }
 
 function showPage() {
-  const anchor = document.getElementById(location.hash.slice(1))
+  const fragment = location.hash.slice(1)
+  const anchor = document.getElementById(fragment) || document.getElementById(fragment.split('-')[0])
   const current = anchor?.closest('main') || pages[0]
   for (const page of pages) page.hidden = page !== current
   document.documentElement.lang = current.id

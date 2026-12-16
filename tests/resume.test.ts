@@ -79,6 +79,18 @@ test('a writing-only homepage omits empty project navigation and private metadat
   assert.doesNotMatch(site, /PRIVATE|href="#zh-projects|name="description"/)
 })
 
+test('a shared experience link survives inserting a project above it', () => {
+  const r = blank('zh').resumes[0]
+  r.sections = [section('experience', 'zh', [{ ...emptyItem, title: '软件工程师' }])]
+  const en = example()
+  const link = 'href="#zh-experience-0"'
+  assert.ok(renderSite([en, r], assets).includes(link))
+  r.sections.push(section('projects', 'zh', [{ ...emptyItem, title: 'Orbit' }]))
+  const site = renderSite([en, r], assets)
+  assert.ok(site.includes(link))
+  assert.match(site, /id="zh-experience-0"/)
+})
+
 test('invalid drafts and file selections fail at the boundary', () => {
   const w = blank('zh')
   assert.throws(() => workspaceSchema.parse({ ...w, visible: ['ja'] }))
