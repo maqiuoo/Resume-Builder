@@ -24,7 +24,7 @@ import {
   type Source,
   type Publication,
 } from './api'
-import { blank, languages, type Lang, type Resume, type Workspace } from './model'
+import { blank, languages, workspaceSchema, type Lang, type Resume, type Workspace } from './model'
 import { IconButton, ScaledPreview } from './Editor'
 import { Visibility } from './Panels'
 import { sample } from './sample'
@@ -335,20 +335,27 @@ export function Generate({ draft, current, target, apply, ...ai }: GenerateProps
     mode === 'generate' &&
     draft.resumes.length === 1 &&
     JSON.stringify(current) === JSON.stringify(sample().resumes[0])
+  const [applyError, setApplyError] = useState('')
   function applyResult(result: Resume) {
     if (replacesSample) {
       apply({ ...blank(lang), title: result.identity.name || '我的简历', resumes: [result] })
       return
     }
-    apply({
+    const updated = workspaceSchema.safeParse({
       ...draft,
       current: lang,
       resumes: existing
         ? draft.resumes.map((r) => (r.lang === lang ? result : r))
         : [...draft.resumes, result],
     })
+    if (!updated.success) {
+      setApplyError('简历内容超出限制（最多 30 个模块），请先精简内容。')
+      return
+    }
+    apply(updated.data)
   }
   function submit() {
+    setApplyError('')
     return request(async () => {
       const original = target ? { identity: current.identity, sections: current.sections } : undefined
       const data = await api<Data & { references?: typeof references }>('generate', {
@@ -390,6 +397,7 @@ export function Generate({ draft, current, target, apply, ...ai }: GenerateProps
           </p>
         ))}
         <ScaledPreview html={renderResume(result)} className="review" />
+        {applyError && <div role="alert">{applyError}</div>}
         <div className="row end">
           <button className="secondary" onClick={() => preview(undefined)}>
             返回修改
