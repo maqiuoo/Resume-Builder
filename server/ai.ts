@@ -54,8 +54,8 @@ const answerSchema = (minimum: number) =>
       .max(30),
   })
 
-export async function generate(input: Request, token: string) {
-  const apiKey = input.apiKey.trim() || process.env.AI_API_KEY
+export async function generate(input: Request, token: string, serverKey?: string) {
+  const apiKey = input.apiKey.trim() || serverKey
   if (!apiKey) throw new Problem('请先在设置中填写 AI API Key。')
   const translating = input.mode === 'translate'
   if (translating && !input.original) throw new Problem('请选择翻译源版本。')
@@ -100,7 +100,7 @@ export async function generate(input: Request, token: string) {
   })
   if (!response.ok)
     throw new Problem(`AI 接口返回 ${response.status}，请检查密钥、额度、模型和 JSON 模式支持。`)
-  const result = await response.json()
+  const result = await response.json<{ choices: { message: { content: string } }[] }>()
   let parsed
   try {
     parsed = answerSchema(translating ? 0 : 1).parse(JSON.parse(result.choices[0].message.content))

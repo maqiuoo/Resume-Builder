@@ -114,7 +114,7 @@ export function Connect({ config, done }: { config: Config; done: (login?: strin
       </label>
       <p>
         公开项目可直接读取。发布需要 Contents、Pages、Administration
-        写权限。创建仓库还需要相应的账号权限。连接在服务端内存中保留 8 小时。
+        写权限。创建仓库还需要相应的账号权限。连接最多保留 8 小时，可随时断开。
       </p>
       <a
         className="text-button"

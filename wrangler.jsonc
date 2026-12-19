@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "folio-resume-builder",
+  "main": "server/worker.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
+  "workers_dev": true,
+  "keep_vars": true,
+  "assets": { "directory": "./dist" },
+  "rules": [
+    { "type": "Text", "globs": ["**/*.css", "**/site-runtime.js"], "fallthrough": true }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "AUTH", "class_name": "AuthRecord" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AuthRecord"] }],
+  "ratelimits": [
+    { "name": "API_LIMIT", "namespace_id": "71601", "simple": { "limit": 60, "period": 60 } },
+    { "name": "AI_LIMIT", "namespace_id": "71602", "simple": { "limit": 8, "period": 60 } }
+  ]
+}

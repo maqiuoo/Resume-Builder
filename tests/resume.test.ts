@@ -117,6 +117,21 @@ function completion(answer: unknown) {
   return Response.json({ choices: [{ message: { content: JSON.stringify(answer) } }] })
 }
 
+test('public generation and translation never fall back to a deployment key', async (t) => {
+  const previous = process.env.AI_API_KEY
+  process.env.AI_API_KEY = 'unused-placeholder'
+  t.after(() => {
+    if (previous === undefined) delete process.env.AI_API_KEY
+    else process.env.AI_API_KEY = previous
+  })
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({}))
+  for (const mode of ['generate', 'projects', 'translate'] as const) {
+    const request = { ...input, mode, apiKey: ' ', notes: 'Example', sources: [], original: example() }
+    await assert.rejects(generate(request, ''), /API Key/)
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
 test('AI gets only selected bodies and metadata, appending only projects', async (t) => {
   const urls: string[] = []
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
