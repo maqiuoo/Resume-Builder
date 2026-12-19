@@ -24,9 +24,11 @@ export async function api<T>(endpoint: string, body?: unknown): Promise<T> {
           body: JSON.stringify(body),
         },
   )
-  const data = await res.json()
-  if (!res.ok) throw new Error(data.error || '操作失败，请重试。')
-  return data
+  if (!res.ok) {
+    const data = await res.json<{ error?: string }>()
+    throw new Error(data.error || '操作失败，请重试。')
+  }
+  return res.json<T>()
 }
 export function download(name: string, contents: string, type: string) {
   const url = URL.createObjectURL(new Blob([contents], { type }))

@@ -25,7 +25,24 @@ export const sourceSchema = z.object({
 })
 export type Source = z.infer<typeof sourceSchema>
 
-export async function github(path: string, token = '', method = 'GET', data?: unknown, optional = false) {
+type TreeEntry = { type: string; size: number; path: string }
+type FileContent = { content: string; path: string; encoding: string; size: number; sha: string }
+type Repository = {
+  html_url: string
+  language: string | null
+  description: string | null
+  topics: string[]
+  owner: { login: string }
+  private: boolean
+  fork: boolean
+  default_branch: string
+  has_pages: boolean
+}
+type Pages = { html_url: string; build_type: string; source?: { branch: string; path: string } }
+
+export function github<T>(path: string, token: string, method?: string, data?: unknown): Promise<T>
+export function github<T>(path: string, token: string, method: string, data: unknown, optional: boolean): Promise<T | null>
+export async function github<T>(path: string, token: string, method = 'GET', data?: unknown, optional = false) {
   const res = await fetch('https://api.github.com' + path, {
     method,
     headers: {
@@ -49,17 +66,14 @@ export async function github(path: string, token = '', method = 'GET', data?: un
     }
     throw new Problem(`GitHub ${res.status} · ${hints[res.status] || '请求失败，请稍后重试。'}`)
   }
-  return res.json()
+  return res.json<T>()
 }
 
 export async function files(repo: string, token: string) {
-  const tree = await github(`/repos/${repo}/git/trees/HEAD?recursive=1`, token)
+  const tree = await github<{ tree: TreeEntry[]; truncated: boolean }>(`/repos/${repo}/git/trees/HEAD?recursive=1`, token)
   const paths = tree.tree
-    .filter(
-      (f: { type: string; size: number; path: string }) =>
-        f.type === 'blob' && f.size < 500000 && readable(f.path),
-    )
-    .map((f: { path: string }) => f.path) as string[]
+    .filter((f) => f.type === 'blob' && f.size < 500000 && readable(f.path))
+    .map((f) => f.path)
   paths.sort((a, b) => Number(!/\.md$/i.test(a)) - Number(!/\.md$/i.test(b)) || a.localeCompare(b))
   return { paths: paths.slice(0, 5000), truncated: tree.truncated || paths.length > 5000 }
 }
@@ -77,7 +91,7 @@ function overview(paths: string[]) {
 
 export async function evidence(source: Source, token: string) {
   const base = '/repos/' + source.repo
-  const metadata = await github(base, token)
+  const metadata = await github<Repository>(base, token)
   const paths: (string | null)[] = source.paths ?? [null]
   if (!source.paths && source.analyze) {
     const tree = await files(source.repo, token)
@@ -86,7 +100,7 @@ export async function evidence(source: Source, token: string) {
   const documents = await Promise.all(
     paths.map(async (path) => {
       const resource = path ? '/contents/' + path.split('/').map(encodeURIComponent).join('/') : '/readme'
-      const file = await github(base + resource, token, 'GET', undefined, !path)
+      const file = await github<FileContent>(base + resource, token, 'GET', undefined, !path)
       if (!file) return null
       if (file.encoding !== 'base64' || file.size > 500000)
         throw new Problem('文件过大，请选择小于 500 KB 的文本文件。')
@@ -107,16 +121,16 @@ export async function evidence(source: Source, token: string) {
 export async function publish(token: string, name: string, resumes: Resume[], assets: SiteAssets) {
   const html = renderSite(resumes, assets)
   if (Buffer.byteLength(html) > 950000) throw new Problem('网页超过 950 KB，请精简内容或减少公开语言。')
-  const { login } = await github('/user', token)
+  const { login } = await github<{ login: string }>('/user', token)
   const base = `/repos/${login}/${name}`
-  const existing = await github(base, token, 'GET', undefined, true)
+  const existing = await github<Repository>(base, token, 'GET', undefined, true)
   const repo =
-    existing || (await github('/user/repos', token, 'POST', { name, private: false, auto_init: true }))
+    existing || (await github<Repository>('/user/repos', token, 'POST', { name, private: false, auto_init: true }))
   if (repo.private || repo.fork || repo.owner.login !== login) {
     throw new Problem('请选择本人名下独立的公开仓库。')
   }
   const branch = repo.default_branch
-  const pages = repo.has_pages ? await github(base + '/pages', token) : null
+  const pages = repo.has_pages ? await github<Pages>(base + '/pages', token) : null
   if (
     pages &&
     (pages.build_type === 'workflow' || pages.source?.branch !== branch || pages.source?.path !== '/')
@@ -124,14 +138,14 @@ export async function publish(token: string, name: string, resumes: Resume[], as
     throw new Problem('该仓库已绑定其他 Pages 来源，请换一个新仓库名。')
   }
   const filePath = base + '/contents/index.html'
-  const file = existing ? await github(filePath, token, 'GET', undefined, true) : null
+  const file = existing ? await github<FileContent>(filePath, token, 'GET', undefined, true) : null
   const previous = file ? Buffer.from(file.content ?? '', 'base64').toString('utf8') : ''
   if (file && !previous.startsWith('<!doctype html><!-- Folio resume -->')) {
     throw new Problem('已有其他首页，请换一个新仓库名，避免覆盖。')
   }
   if (existing && !file) {
-    const root = await github(base + '/contents', token, 'GET', undefined, true)
-    if (pages || root?.some((entry: { name: string }) => entry.name !== 'README.md')) {
+    const root = await github<{ name: string }[]>(base + '/contents', token, 'GET', undefined, true)
+    if (pages || root?.some((entry) => entry.name !== 'README.md')) {
       throw new Problem('该仓库已有其他内容，请使用新的简历仓库。')
     }
   }
@@ -145,7 +159,7 @@ export async function publish(token: string, name: string, resumes: Resume[], as
   }
   const result = { changed, repository: repo.html_url }
   try {
-    const site = pages || (await github(base + '/pages', token, 'POST', { source: { branch, path: '/' } }))
+    const site = pages || (await github<Pages>(base + '/pages', token, 'POST', { source: { branch, path: '/' } }))
     return { ...result, url: site.html_url }
   } catch {
     throw new Problem(

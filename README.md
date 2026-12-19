@@ -1,6 +1,6 @@
 # Folio · Resume Builder
 
-把 GitHub 项目与个人经历整理成可编辑的多语言个人主页和 A4 简历。工作台运行在 Node.js 上，发布的主页是一个独立 HTML 页面，可以直接托管在 GitHub Pages。
+把 GitHub 项目与个人经历整理成可编辑的多语言个人主页和 A4 简历。工作台可以在本地用 Node.js 运行，也可以部署到 Cloudflare Workers 供访客试用。生成的个人主页可以单独发布到 GitHub Pages。
 
 ## 快速开始
 
@@ -21,6 +21,25 @@ npm run dev
 | `npm test` | 使用 Node 测试运行器检查数据、输出格式和外部 API 调用逻辑，外部请求使用模拟响应 |
 | `npm run build` | TypeScript 类型检查和前端生产构建 |
 | `npm start` | 构建后启动生产服务，运行目录需要保留 server、src 和 dist |
+| `npm run preview:worker` | 构建并在本地 Workers 运行时预览 |
+| `npm run deploy` | 构建并部署工作台和 API 到 Cloudflare |
+
+## 在 Cloudflare 免费版展示工作台
+
+使用 Node.js 24，在仓库根目录运行下列命令。首次部署时登录 Cloudflare 并按提示设置 workers.dev 子域名。
+
+```bash
+npm ci
+npx wrangler login
+npm run deploy
+```
+
+打开命令输出的 `https://folio-resume-builder.<子域名>.workers.dev`。再次运行 `npm run deploy` 即可更新。也可在 Workers & Pages 中导入这个 GitHub 仓库，项目名填 `folio-resume-builder`，生产分支选 `main`，构建命令填 `npm run build`，部署命令填 `npx wrangler deploy`，构建环境变量 `NODE_VERSION` 设为 `24`。
+
+- 工作台静态资源和 API 共用同一域名。静态文件由 Cloudflare 直接提供，动态请求受 [Workers 免费额度](https://developers.cloudflare.com/workers/platform/pricing/)限制。大仓库可以使用默认的 README 分析来降低开销。
+- 访客可以直接编辑、预览和导出。生成和翻译必须填写自己的 API Key，Worker 忽略 `AI_API_KEY`。密钥经 Worker 转发给设置中显示的模型服务，费用由访客的模型账户承担。
+- 连接 GitHub 时，服务使用 SQLite 版 Durable Objects 保存授权令牌，浏览器仅持有 HttpOnly 会话标识。退出时删除授权记录，登录有效期 8 小时，OAuth 验证状态有效期 10 分钟。部署会自动创建所需绑定。
+- 默认支持 GitHub 个人访问令牌。启用 OAuth 时，在 Worker 的变量和机密中添加 `APP_URL`（公开 HTTPS 源地址）和 `GITHUB_CLIENT_ID`，将 `GITHUB_CLIENT_SECRET` 设为机密。GitHub OAuth App 的回调地址填 `<APP_URL>/api/github/callback`。
 
 ## 从项目生成简历
 
@@ -66,7 +85,7 @@ npm run dev
 
 如目标已存在其他首页、非兼容 Pages 来源或其他项目文件，请选择新仓库。遇到「已提交，但 Pages 启用失败」时，检查权限及仓库 Pages 设置，再以相同仓库名重试。公开仓库的历史提交会保留旧版内容。
 
-## 可选服务端配置
+## Node.js 服务端配置
 
 复制环境变量示例，再按需修改。
 
@@ -93,6 +112,6 @@ cp .env.example .env
 - `src/Editor.tsx`、`src/Panels.tsx`、`src/Dialogs.tsx` 实现编辑、样式、生成、导出与发布。
 - `src/render.ts` 和 `src/paper.css` 负责内容渲染与打印排版。
 - `src/site.ts`、`src/site.css` 和 `src/site-runtime.js` 负责个人主页、分区导航、主题与语言切换。
-- `server/index.ts` 处理 HTTP 和授权，`server/github.ts` 处理文件获取和发布，`server/ai.ts` 处理模型请求及响应校验。
+- `server/index.ts` 和 `server/worker.ts` 分别启动 Node.js 和 Cloudflare 服务，复用 `server/app.ts` 中的 API 和授权逻辑。`server/github.ts` 处理文件获取和发布，`server/ai.ts` 处理模型请求及响应校验。
 
 示例头像来自 [Unsplash](https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d)，示例姓名、任职经历、项目、链接和数值仅用于演示排版。
