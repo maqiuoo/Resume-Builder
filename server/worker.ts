@@ -17,7 +17,7 @@ declare global {
   }
 }
 
-// Each random cookie names one object. Consume OAuth state in a single synchronous turn.
+// Each cookie names one object so consuming it can release the entire SQLite store.
 export class AuthRecord extends DurableObject {
   async put(value: AuthValue) {
     await this.ctx.storage.setAlarm(value.expires)
@@ -27,7 +27,7 @@ export class AuthRecord extends DurableObject {
   async read(remove: boolean) {
     const value = this.ctx.storage.kv.get<AuthValue>('auth')
     if (remove && value) {
-      this.ctx.storage.kv.delete('auth')
+      await this.ctx.storage.deleteAll()
       await this.ctx.storage.deleteAlarm()
     }
     return value
